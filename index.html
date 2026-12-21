@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wizard score sheet</title>
-<meta name="claude:search" content="A phone-friendly score sheet for the trick-taking card game Wizard, for 3 to 6 players. Enter bids and tricks each round; the page works out points, running totals, the dealer and the final ranking. Looks like a white printed score pad on a plum table. Also called a Wizard score pad, scorecard or score keeper.">
+<meta name="claude:search" content="A phone-friendly score sheet for the trick-taking card game Wizard, for 3 to 6 players. Enter bids and tricks each round; the page works out points, running totals, the dealer and the final ranking. In English and German (Wizard Punkteblock). Looks like a white printed score pad on a plum table. Also called a Wizard score pad, scorecard or score keeper.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#431a4a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@600&display=swap">
@@ -52,15 +52,15 @@ ol li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px
 ol li span{flex:1;overflow-wrap:anywhere}ol li i{width:28px;font-style:normal;color:var(--dim)}
 ol li.win{font-size:32px;font-weight:800;line-height:1.15}
 dialog{border:0;width:min(94vw,480px);max-height:90dvh;overflow:auto;margin:auto}dialog::backdrop{background:#1a061ecc}
-.pair{padding:10px 0;border-bottom:1px solid var(--line)}.pair>b{font-size:18px}.pair div.two{display:flex;flex-wrap:wrap;gap:4px 18px}.two>div{display:grid;grid-template-columns:34px auto;align-items:center;gap:6px}
+.pair{padding:10px 0;border-bottom:1px solid var(--line)}.pair>b{font-size:18px}.pair div.two{display:flex;flex-wrap:wrap;gap:4px 18px}.two>div{display:grid;grid-template-columns:54px auto;align-items:center;gap:6px}
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Wizard score sheet</h1><button id="menu" data-act="menu" hidden>Options</button></header>
+  <header><h1 id="title">Wizard score sheet</h1><button id="lang" data-act="lang" hidden></button><button id="menu" data-act="menu" hidden>Options</button></header>
   <div id="app"></div>
 </main>
-<dialog id="dlg" aria-label="Edit"></dialog>
+<dialog id="dlg" aria-labelledby="dlgtitle"></dialog>
 <script>
 {
 const KEY = 'wizard-score-sheet-v1', CARDS = 60;
@@ -70,21 +70,73 @@ const num = n => String(n).replace('-', '\u2212');
 const sum = a => a.reduce((x, y) => x + y, 0);
 const zeros = n => Array(n).fill(0);
 
+// ---- Texts: every language has the same keys ----
+const LANGS = { de: 'Deutsch', en: 'English' };
+const TEXT = {
+  en: {
+    title: 'Wizard score sheet', options: 'Options', language: 'Language', player: p => `Player ${p}`,
+    bidsExact: r => `Bids add up to exactly ${r}. The dealer must change theirs.`,
+    bidsSum: (s, r) => `Bids: ${s} for ${r} ${r === 1 ? 'trick' : 'tricks'}`,
+    tricksOk: 'All tricks accounted for',
+    tricksMissing: (d, r) => `${d} of ${r} tricks still missing`,
+    tricksOver: (d, r) => `${d} too many: only ${r} played`,
+    less: 'one less', more: 'one more',
+    rule: 'House rule: bids may not add up to the number of tricks',
+    who: 'Who is playing?', count: 'Number of players', seats: 'Enter names clockwise and mark who deals first.',
+    nameOf: p => `Name of player ${p}`, deals: 'deals', start: k => `Start ${k} rounds`,
+    bidHead: (r, k) => `Round ${r} of ${k}: bids`, trickHead: (r, k) => `Round ${r} of ${k}: tricks won`,
+    dealing: (who, r) => `${who} deals ${r} ${r === 1 ? 'card' : 'cards'} each`,
+    points: s => `${s} points`, bidScores: (b, s) => `bid ${b}, scores ${s}`,
+    bid: 'Bid', won: 'Won',
+    lock: 'Lock bids', lockAnyway: 'Lock bids anyway', score: 'Score round', scoreAnyway: 'Score round anyway', back: 'Back to bids',
+    ranking: 'Final ranking', after: (k, all) => `After ${k} of ${all} rounds`,
+    newGame: 'New game', confirm: 'Tap again to clear this sheet', resume: 'Keep playing this game',
+    round: 'Round', correct: r => `Correct round ${r}`,
+    note: 'Total points, then bid/tricks won. Red means a missed bid. Tap a finished round to correct it.',
+    save: 'Save', saveAnyway: 'Save anyway', cancel: 'Cancel', done: 'Done', end: 'End game early',
+  },
+  de: {
+    title: 'Wizard-Block', options: 'Optionen', language: 'Sprache', player: p => `Spieler ${p}`,
+    bidsExact: r => `Die Ansagen ergeben genau ${r}. Wer gibt, muss die eigene Ansage ändern.`,
+    bidsSum: (s, r) => `Angesagt: ${s} bei ${r} ${r === 1 ? 'Stich' : 'Stichen'}`,
+    tricksOk: 'Alle Stiche verteilt',
+    tricksMissing: (d, r) => r === 1 ? 'Der Stich fehlt noch' : `Noch ${d} von ${r} Stichen offen`,
+    tricksOver: (d, r) => `${d} zu viel: Es gab nur ${r} ${r === 1 ? 'Stich' : 'Stiche'}`,
+    less: 'einer weniger', more: 'einer mehr',
+    rule: 'Hausregel: Die Ansagen dürfen nicht genau die Zahl der Stiche ergeben',
+    who: 'Wer spielt mit?', count: 'Anzahl der Spieler', seats: 'Namen im Uhrzeigersinn eingeben und markieren, wer zuerst gibt.',
+    nameOf: p => `Name von Spieler ${p}`, deals: 'gibt', start: k => `${k} Runden starten`,
+    bidHead: (r, k) => `Runde ${r} von ${k}: Ansagen`, trickHead: (r, k) => `Runde ${r} von ${k}: Stiche`,
+    dealing: (who, r) => `${who} gibt je ${r} ${r === 1 ? 'Karte' : 'Karten'}`,
+    points: s => `${s} Punkte`, bidScores: (b, s) => `Ansage ${b}, ergibt ${s}`,
+    bid: 'Ansage', won: 'Stiche',
+    lock: 'Ansagen festlegen', lockAnyway: 'Trotzdem festlegen', score: 'Runde werten', scoreAnyway: 'Trotzdem werten', back: 'Zurück zu den Ansagen',
+    ranking: 'Endstand', after: (k, all) => `Nach ${k} von ${all} Runden`,
+    newGame: 'Neues Spiel', confirm: 'Nochmal tippen, um den Block zu leeren', resume: 'Dieses Spiel fortsetzen',
+    round: 'Runde', correct: r => `Runde ${r} korrigieren`,
+    note: 'Gesamtpunkte, darunter Ansage/Stiche. Rot heißt: Ansage verfehlt. Zum Korrigieren auf eine gespielte Runde tippen.',
+    save: 'Speichern', saveAnyway: 'Trotzdem speichern', cancel: 'Abbrechen', done: 'Fertig', end: 'Spiel vorzeitig beenden',
+  },
+};
+
 // ---- Rules ----
 const points = (bid, won) => bid === won ? 20 + 10 * bid : -10 * Math.abs(bid - won);
 const roundsFor = n => CARDS / n;
 
 // ---- State ----
 // phase: setup | bid | tricks | done; rounds: finished rounds; cur: the round being entered
-const fresh = (names = ['', '', '', ''], first = 0, rule = false) =>
-  ({ phase: 'setup', names, first, rule, rounds: [], cur: { b: [], t: [] } });
+// lang: the chosen language, or empty to follow the browser
+const fresh = (names = ['', '', '', ''], first = 0, rule = false, lang = '') =>
+  ({ phase: 'setup', names, first, rule, lang, rounds: [], cur: { b: [], t: [] } });
 let S = fresh();
 let E = null;       // round being corrected in the dialog
 let sure = '';      // button waiting for its second, confirming tap
 
+const lang = () => LANGS[S.lang] ? S.lang : /^de/i.test(navigator.language) ? 'de' : 'en';
+const T = () => TEXT[lang()];
 const n = () => S.names.length;
 const last = () => roundsFor(n());
-const name = p => S.names[p].trim() || `Player ${p + 1}`;
+const name = p => S.names[p].trim() || T().player(p + 1);
 const dealer = r => (S.first + r) % n();
 const total = (p, upto = S.rounds.length) => sum(S.rounds.slice(0, upto).map(r => points(r.b[p], r.t[p])));
 // Bidding order: left of the dealer first, dealer last
@@ -96,59 +148,61 @@ function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { 
 // ---- Checks: they warn but never block, as special cards can change the sums ----
 function checkBids(b, r) {
   const d = sum(b) - r;
-  if (S.rule && d === 0) return { bad: true, text: `Bids add up to exactly ${r}. The dealer must change theirs.` };
-  return { text: `Bids: ${sum(b)} for ${r} ${r === 1 ? 'trick' : 'tricks'}` };
+  if (S.rule && d === 0) return { bad: true, text: T().bidsExact(r) };
+  return { text: T().bidsSum(sum(b), r) };
 }
 function checkTricks(t, r) {
   const s = sum(t);
-  return s === r ? { text: 'All tricks accounted for' }
-    : { bad: true, text: s < r ? `${r - s} of ${r} tricks still missing` : `${s - r} too many: only ${r} played` };
+  return s === r ? { text: T().tricksOk }
+    : { bad: true, text: s < r ? T().tricksMissing(r - s, r) : T().tricksOver(s - r, r) };
 }
 const msg = c => `<p class="msg ${c.bad ? 'warn' : 'sub'}" role="status">${c.text}</p>`;
 
 // ---- Views ----
 const stepper = (key, p, v, max, label) => `<div class="step">
-  <button id="${key}${p}-" data-step="${key}" data-p="${p}" data-d="-1" ${v <= 0 ? 'disabled' : ''} aria-label="${label}, one less">\u2212</button>
+  <button id="${key}${p}-" data-step="${key}" data-p="${p}" data-d="-1" ${v <= 0 ? 'disabled' : ''} aria-label="${label}, ${T().less}">\u2212</button>
   <output>${v}</output>
-  <button id="${key}${p}+" data-step="${key}" data-p="${p}" data-d="1" ${v >= max ? 'disabled' : ''} aria-label="${label}, one more">+</button></div>`;
+  <button id="${key}${p}+" data-step="${key}" data-p="${p}" data-d="1" ${v >= max ? 'disabled' : ''} aria-label="${label}, ${T().more}">+</button></div>`;
 
 const ruleBox = () => `<label class="check"><input type="checkbox" id="rule" ${S.rule ? 'checked' : ''}>
-  <span>House rule: bids may not add up to the number of tricks</span></label>`;
+  <span>${T().rule}</span></label>`;
+const langPick = () => `<div class="seg" role="group" aria-label="${T().language}">${Object.entries(LANGS).map(([k, v]) =>
+  `<button id="lang-${k}" data-act="lang" data-l="${k}" lang="${k}" aria-pressed="${k === lang()}">${v}</button>`).join('')}</div>`;
 
 function setupView() {
-  return `<section class="card"><h2>Who is playing?</h2>
-    <div class="seg" role="group" aria-label="Number of players">${[3, 4, 5, 6].map(k =>
+  return `<section class="card"><h2>${T().who}</h2>
+    <div class="seg" role="group" aria-label="${T().count}">${[3, 4, 5, 6].map(k =>
       `<button id="n${k}" data-act="count" data-k="${k}" aria-pressed="${k === n()}">${k}</button>`).join('')}</div>
-    <p class="sub">Enter names clockwise and mark who deals first.</p>
+    <p class="sub">${T().seats}</p>
     ${S.names.map((v, p) => `<div class="seat"><label class="name"><input type="text" id="name${p}" data-name="${p}" maxlength="20"
-      autocomplete="off" aria-label="Name of player ${p + 1}" placeholder="Player ${p + 1}" value="${esc(v)}"></label>
-      <label class="deal"><input type="radio" name="first" id="first${p}" data-first="${p}" ${p === S.first ? 'checked' : ''}>deals</label></div>`).join('')}
+      autocomplete="off" aria-label="${T().nameOf(p + 1)}" placeholder="${T().player(p + 1)}" value="${esc(v)}"></label>
+      <label class="deal"><input type="radio" name="first" id="first${p}" data-first="${p}" ${p === S.first ? 'checked' : ''}>${T().deals}</label></div>`).join('')}
     ${ruleBox()}
-    <button class="go" id="start" data-act="start">Start ${last()} rounds</button></section>`;
+    <button class="go" id="start" data-act="start">${T().start(last())}</button></section>`;
 }
 
 function entryView() {
   const i = S.rounds.length, r = i + 1, bid = S.phase === 'bid', { b, t } = S.cur;
   const c = bid ? checkBids(b, r) : checkTricks(t, r);
-  return `<section class="card"><h2>Round ${r} of ${last()}: ${bid ? 'bids' : 'tricks won'}</h2>
-    <p class="sub">${esc(name(dealer(i)))} deals ${r} ${r === 1 ? 'card' : 'cards'} each</p>
+  return `<section class="card"><h2>${T()[bid ? 'bidHead' : 'trickHead'](r, last())}</h2>
+    <p class="sub">${esc(T().dealing(name(dealer(i)), r))}</p>
     ${order(i).map(p => `<div class="row"><div class="who"><b>${esc(name(p))}</b>
-      <span>${bid ? `${num(total(p))} points` : `bid ${b[p]}, scores ${num(points(b[p], t[p]))}`}</span></div>
-      ${stepper(bid ? 'b' : 't', p, bid ? b[p] : t[p], r, `${esc(name(p))} ${bid ? 'bid' : 'tricks'}`)}</div>`).join('')}
+      <span>${bid ? T().points(num(total(p))) : T().bidScores(b[p], num(points(b[p], t[p])))}</span></div>
+      ${stepper(bid ? 'b' : 't', p, bid ? b[p] : t[p], r, `${esc(name(p))} ${bid ? T().bid : T().won}`)}</div>`).join('')}
     ${msg(c)}
-    <button class="go" id="next" data-act="${bid ? 'lock' : 'score'}">${bid ? 'Lock bids' : 'Score round'}${c.bad ? ' anyway' : ''}</button>
-    ${bid ? '' : '<div class="acts"><button id="back" data-act="back">Back to bids</button></div>'}</section>`;
+    <button class="go" id="next" data-act="${bid ? 'lock' : 'score'}">${T()[(bid ? 'lock' : 'score') + (c.bad ? 'Anyway' : '')]}</button>
+    ${bid ? '' : `<div class="acts"><button id="back" data-act="back">${T().back}</button></div>`}</section>`;
 }
 
 function doneView() {
   const list = S.names.map((_, p) => ({ p, s: total(p) })).sort((a, b) => b.s - a.s);
   const k = S.rounds.length, early = k < last();
-  return `<section class="card"><h2>Final ranking</h2>
-    <p class="sub">After ${k} of ${last()} rounds</p>
+  return `<section class="card"><h2>${T().ranking}</h2>
+    <p class="sub">${T().after(k, last())}</p>
     <ol>${list.map(x => { const rank = 1 + list.filter(y => y.s > x.s).length;
       return `<li class="${rank === 1 ? 'win' : ''}"><i>${rank}</i><span>${esc(name(x.p))}</span><b>${num(x.s)}</b></li>`; }).join('')}</ol>
-    <button class="go" id="again" data-act="new">${sure === 'new' ? 'Tap again to clear this sheet' : 'New game'}</button>
-    ${early ? '<div class="acts"><button id="resume" data-act="resume">Keep playing this game</button></div>' : ''}</section>`;
+    <button class="go" id="again" data-act="new">${sure === 'new' ? T().confirm : T().newGame}</button>
+    ${early ? `<div class="acts"><button id="resume" data-act="resume">${T().resume}</button></div>` : ''}</section>`;
 }
 
 function sheetView() {
@@ -159,11 +213,11 @@ function sheetView() {
       ? `<td class="${R.b[p] === R.t[p] ? '' : 'no'}"><b>${num(total(p, r + 1))}</b><span>${R.b[p]}/${R.t[p]}</span></td>`
       : `<td>${now && S.phase === 'tricks' ? `<span>${S.cur.b[p]}/?</span>` : ''}</td>`).join('');
     return `<tr class="${R ? 'old' : now ? 'now' : ''}" ${R ? `data-act="edit" data-r="${r}"` : ''}><th scope="row">${R
-      ? `<button id="edit${r}" aria-label="Correct round ${r + 1}">${r + 1}</button>` : r + 1}</th>${cells}</tr>`;
+      ? `<button id="edit${r}" aria-label="${T().correct(r + 1)}">${r + 1}</button>` : r + 1}</th>${cells}</tr>`;
   }).join('');
-  return `<section class="card sheet"><table><thead><tr><th scope="col" aria-label="Round"></th>${S.names.map((_, p) =>
+  return `<section class="card sheet"><table><thead><tr><th scope="col" aria-label="${T().round}"></th>${S.names.map((_, p) =>
     `<th scope="col" title="${esc(name(p))}">${esc(name(p))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>
-    <p class="note">Total points, then bid/tricks won. Red means a missed bid. Tap a finished round to correct it.</p>`;
+    <p class="note">${T().note}</p>`;
 }
 
 function keepFocus(draw) {
@@ -175,7 +229,14 @@ function keepFocus(draw) {
 function render() {
   save();
   keepFocus(() => {
-    $('menu').hidden = S.phase === 'setup';
+    const setup = S.phase === 'setup', other = lang() === 'de' ? 'en' : 'de';
+    document.documentElement.lang = lang();
+    document.title = $('title').textContent = T().title;
+    $('menu').textContent = T().options;
+    $('menu').hidden = setup;
+    // On the start screen one button switches language; during a game it is in the options
+    Object.assign($('lang'), { hidden: !setup, textContent: LANGS[other], lang: other });
+    $('lang').dataset.l = other;
     $('app').innerHTML = S.phase === 'setup' ? setupView()
       : (S.phase === 'done' ? doneView() : entryView()) + sheetView();
   });
@@ -183,22 +244,23 @@ function render() {
 
 function editDialog() {
   const r = E.i + 1, c = checkTricks(E.t, r);
-  keepFocus(() => $('dlg').innerHTML = `<h2>Correct round ${r}</h2>
+  keepFocus(() => $('dlg').innerHTML = `<h2 id="dlgtitle">${T().correct(r)}</h2>
     ${S.names.map((_, p) => `<div class="pair"><b>${esc(name(p))}</b><div class="two">
-      <div>Bid ${stepper('eb', p, E.b[p], r, `${esc(name(p))} bid`)}</div>
-      <div>Won ${stepper('et', p, E.t[p], r, `${esc(name(p))} tricks`)}</div></div></div>`).join('')}
-    ${msg(c)}<button class="go" id="fix" data-act="fix">Save${c.bad ? ' anyway' : ''}</button>
-    <div class="acts"><button id="close" data-act="close">Cancel</button></div>`);
+      <div>${T().bid} ${stepper('eb', p, E.b[p], r, `${esc(name(p))} ${T().bid}`)}</div>
+      <div>${T().won} ${stepper('et', p, E.t[p], r, `${esc(name(p))} ${T().won}`)}</div></div></div>`).join('')}
+    ${msg(c)}<button class="go" id="fix" data-act="fix">${c.bad ? T().saveAnyway : T().save}</button>
+    <div class="acts"><button id="close" data-act="close">${T().cancel}</button></div>`);
 }
 
 function menuDialog() {
-  keepFocus(() => $('dlg').innerHTML = `<h2>Options</h2>
+  keepFocus(() => $('dlg').innerHTML = `<h2 id="dlgtitle">${T().options}</h2>
+    ${langPick()}
     ${S.names.map((v, p) => `<label class="name"><input type="text" id="re${p}" data-name="${p}" maxlength="20" autocomplete="off"
-      aria-label="Name of player ${p + 1}" placeholder="Player ${p + 1}" value="${esc(v)}"></label>`).join('')}
+      aria-label="${T().nameOf(p + 1)}" placeholder="${T().player(p + 1)}" value="${esc(v)}"></label>`).join('')}
     ${ruleBox()}
-    <button class="go" id="close" data-act="close">Done</button>
-    <div class="acts">${S.phase !== 'done' && S.rounds.length ? '<button id="end" data-act="end">End game early</button>' : ''}
-    <button id="new" data-act="new">${sure === 'new' ? 'Tap again to clear this sheet' : 'New game'}</button></div>`);
+    <button class="go" id="close" data-act="close">${T().done}</button>
+    <div class="acts">${S.phase !== 'done' && S.rounds.length ? `<button id="end" data-act="end">${T().end}</button>` : ''}
+    <button id="new" data-act="new">${sure === 'new' ? T().confirm : T().newGame}</button></div>`);
 }
 const open = draw => { draw(); if (!$('dlg').open) $('dlg').showModal(); };
 
@@ -222,10 +284,11 @@ const acts = {
   end() { S.resume = S.phase; S.phase = 'done'; $('dlg').close(); scrollTo(0, 0); },
   new() {
     if (sure !== 'new') { sure = 'new'; if ($('dlg').open) menuDialog(); return; }
-    sure = ''; $('dlg').close(); S = fresh(S.names, S.first, S.rule); scrollTo(0, 0);
+    sure = ''; $('dlg').close(); S = fresh(S.names, S.first, S.rule, S.lang); scrollTo(0, 0);
   },
   edit(d) { const R = S.rounds[d.r]; E = { i: +d.r, b: [...R.b], t: [...R.t] }; open(editDialog); },
   fix() { S.rounds[E.i] = { b: E.b, t: E.t }; $('dlg').close(); },
+  lang(d) { S.lang = d.l; if ($('dlg').open) menuDialog(); },
   menu() { open(menuDialog); },
   close() { $('dlg').close(); },
 };
