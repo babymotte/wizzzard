@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wizard score sheet</title>
+<meta name="claude:search" content="A phone-friendly score sheet for the trick-taking card game Wizard, for 3 to 6 players. Enter bids and tricks each round; the page works out points, running totals, the dealer and the final ranking. Looks like a white printed score pad on a plum table. Also called a Wizard score pad, scorecard or score keeper.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#431a4a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--table:#431a4a;--on:#fff;--soft:#e3cfe6;--paper:light-dark(#fff,#25172a);--ink:light-dark(#241129,#f5ecf6);--dim:light-dark(#6b5671,#bda9c2);--line:light-dark(#ddd0e0,#4b3652);--fill:light-dark(#f3ebf4,#38253f);--go:#ffd23f;--miss:light-dark(#b8232f,#ff8e8e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--table);color:var(--on);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums lining-nums;overflow-x:clip}
+main{max-width:680px;margin:auto;padding:14px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin-bottom:12px}
+h1{font:600 clamp(30px,8.3vw,40px)/1.05 "Grenze Gotisch",Georgia,serif;margin:0}
+h2{font-size:24px;line-height:1.15;margin:0}
+p{margin:0}
+.card,dialog{background:var(--paper);color:var(--ink);border-radius:10px;padding:16px;margin:0 0 18px}
+.sub{color:var(--dim)}
+.warn{color:var(--miss);font-weight:700}
+.msg{margin:12px 0;min-height:24px}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:var(--fill);padding:8px 14px;font-weight:700;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:var(--go);color:#241129;width:100%;min-height:52px;font-size:19px}
+header button{background:#5e2f66}
+:focus-visible{outline:3px solid #e0579a;outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.acts button{flex:1 1 130px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.who{flex:1}.who b{display:block;font-size:19px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who span{color:var(--dim);font-size:15px}
+.step{display:flex;align-items:center}.step button{width:46px;height:46px;padding:0;font-size:24px;line-height:1}
+.step output{width:42px;text-align:center;font-size:26px;font-weight:800}
+label.name{display:flex;align-items:center;gap:10px;padding:6px 0}
+input[type=text]{width:100%;min-height:46px;border:1px solid var(--dim);border-radius:8px;background:transparent;padding:6px 12px}
+input[type=radio],input[type=checkbox]{width:22px;height:22px;accent-color:#a63a86;flex:none;margin:0}
+.seat{display:flex;gap:10px;align-items:center}.seat .name{flex:1}.seat .deal{display:flex;gap:6px;align-items:center;min-height:44px}
+.check{display:flex;gap:12px;align-items:center;padding:12px 0;min-height:44px}
+.seg{display:flex;gap:8px;margin:8px 0 14px}.seg button{flex:1;font-size:20px}.seg [aria-pressed=true]{background:#a63a86;color:#fff}
+.sheet{padding:8px 6px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);text-align:center;padding:4px 1px;height:44px}
+tr>:first-child{border-left:0;width:36px}tbody tr:last-child>*{border-bottom:0}
+thead th{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:2px solid var(--ink)}
+tbody th{color:var(--dim);padding:0}tbody th button{width:100%;padding:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+td b{display:block;font-size:18px;line-height:1.1}td span{font-size:14px;line-height:1.1;color:var(--dim)}td.no span{color:var(--miss);font-weight:700}
+tr.now{background:var(--fill)}tr.old{cursor:pointer}
+.note{color:var(--soft);font-size:15px;margin:-8px 0 20px}
+ol{list-style:none;margin:12px 0;padding:0}
+ol li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:20px}
+ol li span{flex:1;overflow-wrap:anywhere}ol li i{width:28px;font-style:normal;color:var(--dim)}
+ol li.win{font-size:32px;font-weight:800;line-height:1.15}
+dialog{border:0;width:min(94vw,480px);max-height:90dvh;overflow:auto;margin:auto}dialog::backdrop{background:#1a061ecc}
+.pair{padding:10px 0;border-bottom:1px solid var(--line)}.pair>b{font-size:18px}.pair div.two{display:flex;flex-wrap:wrap;gap:4px 18px}.two>div{display:grid;grid-template-columns:34px auto;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Wizard score sheet</h1><button id="menu" data-act="menu" hidden>Options</button></header>
+  <div id="app"></div>
+</main>
+<dialog id="dlg" aria-label="Edit"></dialog>
+<script>
+{
+const KEY = 'wizard-score-sheet-v1', CARDS = 60;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const num = n => String(n).replace('-', '\u2212');
+const sum = a => a.reduce((x, y) => x + y, 0);
+const zeros = n => Array(n).fill(0);
+
+// ---- Rules ----
+const points = (bid, won) => bid === won ? 20 + 10 * bid : -10 * Math.abs(bid - won);
+const roundsFor = n => CARDS / n;
+
+// ---- State ----
+// phase: setup | bid | tricks | done; rounds: finished rounds; cur: the round being entered
+const fresh = (names = ['', '', '', ''], first = 0, rule = false) =>
+  ({ phase: 'setup', names, first, rule, rounds: [], cur: { b: [], t: [] } });
+let S = fresh();
+let E = null;       // round being corrected in the dialog
+let sure = '';      // button waiting for its second, confirming tap
+
+const n = () => S.names.length;
+const last = () => roundsFor(n());
+const name = p => S.names[p].trim() || `Player ${p + 1}`;
+const dealer = r => (S.first + r) % n();
+const total = (p, upto = S.rounds.length) => sum(S.rounds.slice(0, upto).map(r => points(r.b[p], r.t[p])));
+// Bidding order: left of the dealer first, dealer last
+const order = r => S.names.map((_, i) => (dealer(r) + 1 + i) % n());
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+
+// ---- Checks: they warn but never block, as special cards can change the sums ----
+function checkBids(b, r) {
+  const d = sum(b) - r;
+  if (S.rule && d === 0) return { bad: true, text: `Bids add up to exactly ${r}. The dealer must change theirs.` };
+  return { text: `Bids: ${sum(b)} for ${r} ${r === 1 ? 'trick' : 'tricks'}` };
+}
+function checkTricks(t, r) {
+  const s = sum(t);
+  return s === r ? { text: 'All tricks accounted for' }
+    : { bad: true, text: s < r ? `${r - s} of ${r} tricks still missing` : `${s - r} too many: only ${r} played` };
+}
+const msg = c => `<p class="msg ${c.bad ? 'warn' : 'sub'}" role="status">${c.text}</p>`;
+
+// ---- Views ----
+const stepper = (key, p, v, max, label) => `<div class="step">
+  <button id="${key}${p}-" data-step="${key}" data-p="${p}" data-d="-1" ${v <= 0 ? 'disabled' : ''} aria-label="${label}, one less">\u2212</button>
+  <output>${v}</output>
+  <button id="${key}${p}+" data-step="${key}" data-p="${p}" data-d="1" ${v >= max ? 'disabled' : ''} aria-label="${label}, one more">+</button></div>`;
+
+const ruleBox = () => `<label class="check"><input type="checkbox" id="rule" ${S.rule ? 'checked' : ''}>
+  <span>House rule: bids may not add up to the number of tricks</span></label>`;
+
+function setupView() {
+  return `<section class="card"><h2>Who is playing?</h2>
+    <div class="seg" role="group" aria-label="Number of players">${[3, 4, 5, 6].map(k =>
+      `<button id="n${k}" data-act="count" data-k="${k}" aria-pressed="${k === n()}">${k}</button>`).join('')}</div>
+    <p class="sub">Enter names clockwise and mark who deals first.</p>
+    ${S.names.map((v, p) => `<div class="seat"><label class="name"><input type="text" id="name${p}" data-name="${p}" maxlength="20"
+      autocomplete="off" aria-label="Name of player ${p + 1}" placeholder="Player ${p + 1}" value="${esc(v)}"></label>
+      <label class="deal"><input type="radio" name="first" id="first${p}" data-first="${p}" ${p === S.first ? 'checked' : ''}>deals</label></div>`).join('')}
+    ${ruleBox()}
+    <button class="go" id="start" data-act="start">Start ${last()} rounds</button></section>`;
+}
+
+function entryView() {
+  const i = S.rounds.length, r = i + 1, bid = S.phase === 'bid', { b, t } = S.cur;
+  const c = bid ? checkBids(b, r) : checkTricks(t, r);
+  return `<section class="card"><h2>Round ${r} of ${last()}: ${bid ? 'bids' : 'tricks won'}</h2>
+    <p class="sub">${esc(name(dealer(i)))} deals ${r} ${r === 1 ? 'card' : 'cards'} each</p>
+    ${order(i).map(p => `<div class="row"><div class="who"><b>${esc(name(p))}</b>
+      <span>${bid ? `${num(total(p))} points` : `bid ${b[p]}, scores ${num(points(b[p], t[p]))}`}</span></div>
+      ${stepper(bid ? 'b' : 't', p, bid ? b[p] : t[p], r, `${esc(name(p))} ${bid ? 'bid' : 'tricks'}`)}</div>`).join('')}
+    ${msg(c)}
+    <button class="go" id="next" data-act="${bid ? 'lock' : 'score'}">${bid ? 'Lock bids' : 'Score round'}${c.bad ? ' anyway' : ''}</button>
+    ${bid ? '' : '<div class="acts"><button id="back" data-act="back">Back to bids</button></div>'}</section>`;
+}
+
+function doneView() {
+  const list = S.names.map((_, p) => ({ p, s: total(p) })).sort((a, b) => b.s - a.s);
+  const k = S.rounds.length, early = k < last();
+  return `<section class="card"><h2>Final ranking</h2>
+    <p class="sub">After ${k} of ${last()} rounds</p>
+    <ol>${list.map(x => { const rank = 1 + list.filter(y => y.s > x.s).length;
+      return `<li class="${rank === 1 ? 'win' : ''}"><i>${rank}</i><span>${esc(name(x.p))}</span><b>${num(x.s)}</b></li>`; }).join('')}</ol>
+    <button class="go" id="again" data-act="new">${sure === 'new' ? 'Tap again to clear this sheet' : 'New game'}</button>
+    ${early ? '<div class="acts"><button id="resume" data-act="resume">Keep playing this game</button></div>' : ''}</section>`;
+}
+
+function sheetView() {
+  const i = S.rounds.length;
+  const rows = Array.from({ length: last() }, (_, r) => {
+    const R = S.rounds[r], now = r === i && S.phase !== 'done';
+    const cells = S.names.map((_, p) => R
+      ? `<td class="${R.b[p] === R.t[p] ? '' : 'no'}"><b>${num(total(p, r + 1))}</b><span>${R.b[p]}/${R.t[p]}</span></td>`
+      : `<td>${now && S.phase === 'tricks' ? `<span>${S.cur.b[p]}/?</span>` : ''}</td>`).join('');
+    return `<tr class="${R ? 'old' : now ? 'now' : ''}" ${R ? `data-act="edit" data-r="${r}"` : ''}><th scope="row">${R
+      ? `<button id="edit${r}" aria-label="Correct round ${r + 1}">${r + 1}</button>` : r + 1}</th>${cells}</tr>`;
+  }).join('');
+  return `<section class="card sheet"><table><thead><tr><th scope="col" aria-label="Round"></th>${S.names.map((_, p) =>
+    `<th scope="col" title="${esc(name(p))}">${esc(name(p))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>
+    <p class="note">Total points, then bid/tricks won. Red means a missed bid. Tap a finished round to correct it.</p>`;
+}
+
+function keepFocus(draw) {
+  const id = document.activeElement?.id;
+  draw();
+  if (id) $(id)?.focus({ preventScroll: true });
+}
+
+function render() {
+  save();
+  keepFocus(() => {
+    $('menu').hidden = S.phase === 'setup';
+    $('app').innerHTML = S.phase === 'setup' ? setupView()
+      : (S.phase === 'done' ? doneView() : entryView()) + sheetView();
+  });
+}
+
+function editDialog() {
+  const r = E.i + 1, c = checkTricks(E.t, r);
+  keepFocus(() => $('dlg').innerHTML = `<h2>Correct round ${r}</h2>
+    ${S.names.map((_, p) => `<div class="pair"><b>${esc(name(p))}</b><div class="two">
+      <div>Bid ${stepper('eb', p, E.b[p], r, `${esc(name(p))} bid`)}</div>
+      <div>Won ${stepper('et', p, E.t[p], r, `${esc(name(p))} tricks`)}</div></div></div>`).join('')}
+    ${msg(c)}<button class="go" id="fix" data-act="fix">Save${c.bad ? ' anyway' : ''}</button>
+    <div class="acts"><button id="close" data-act="close">Cancel</button></div>`);
+}
+
+function menuDialog() {
+  keepFocus(() => $('dlg').innerHTML = `<h2>Options</h2>
+    ${S.names.map((v, p) => `<label class="name"><input type="text" id="re${p}" data-name="${p}" maxlength="20" autocomplete="off"
+      aria-label="Name of player ${p + 1}" placeholder="Player ${p + 1}" value="${esc(v)}"></label>`).join('')}
+    ${ruleBox()}
+    <button class="go" id="close" data-act="close">Done</button>
+    <div class="acts">${S.phase !== 'done' && S.rounds.length ? '<button id="end" data-act="end">End game early</button>' : ''}
+    <button id="new" data-act="new">${sure === 'new' ? 'Tap again to clear this sheet' : 'New game'}</button></div>`);
+}
+const open = draw => { draw(); if (!$('dlg').open) $('dlg').showModal(); };
+
+// ---- Actions ----
+const acts = {
+  count(d) {
+    const k = +d.k;
+    S.names = Array.from({ length: k }, (_, p) => S.names[p] ?? '');
+    if (S.first >= k) S.first = 0;
+  },
+  start() { S.phase = 'bid'; S.cur = { b: zeros(n()), t: zeros(n()) }; scrollTo(0, 0); },
+  lock() { S.phase = 'tricks'; S.cur.t = [...S.cur.b]; },   // most bids are close, so start from them
+  back() { S.phase = 'bid'; },
+  score() {
+    S.rounds.push(S.cur);
+    S.cur = { b: zeros(n()), t: zeros(n()) };
+    S.phase = S.rounds.length === last() ? 'done' : 'bid';
+    scrollTo(0, 0);
+  },
+  resume() { S.phase = S.resume || 'bid'; delete S.resume; },
+  end() { S.resume = S.phase; S.phase = 'done'; $('dlg').close(); scrollTo(0, 0); },
+  new() {
+    if (sure !== 'new') { sure = 'new'; if ($('dlg').open) menuDialog(); return; }
+    sure = ''; $('dlg').close(); S = fresh(S.names, S.first, S.rule); scrollTo(0, 0);
+  },
+  edit(d) { const R = S.rounds[d.r]; E = { i: +d.r, b: [...R.b], t: [...R.t] }; open(editDialog); },
+  fix() { S.rounds[E.i] = { b: E.b, t: E.t }; $('dlg').close(); },
+  menu() { open(menuDialog); },
+  close() { $('dlg').close(); },
+};
+
+document.addEventListener('click', e => {
+  const s = e.target.closest('[data-step]');
+  if (s) {
+    const { step, p, d } = s.dataset, inEdit = step[0] === 'e';
+    const list = (inEdit ? E : S.cur)[step.at(-1)], max = inEdit ? E.i + 1 : S.rounds.length + 1;
+    list[p] = Math.min(max, Math.max(0, list[p] + +d));
+    return inEdit ? editDialog() : render();
+  }
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  if (a.dataset.act !== 'new') sure = '';
+  acts[a.dataset.act](a.dataset);
+  render();
+});
+document.addEventListener('input', e => {
+  const { name: p, first } = e.target.dataset;
+  if (p !== undefined) S.names[p] = e.target.value;
+  else if (first !== undefined) S.first = +first;
+  else if (e.target.id === 'rule') S.rule = e.target.checked;
+  save();
+});
+$('dlg').addEventListener('close', () => { E = null; sure = ''; render(); });
+
+const boot = d => { S = (d?.names ? d : load()) || S; render(); };
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => S);
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}
+</script>
+</body>
+</html>
